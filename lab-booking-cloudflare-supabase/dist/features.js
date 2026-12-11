@@ -1,25 +1,93 @@
-import {createHistory,HISTORY_KEY,retentionCutoff} from './history.mjs';
-import {today,shiftDay} from './core.mjs';
+import {createHistory,HISTORY_KEY,VISIBLE_HISTORY,suggestHistory,retentionCutoff} from './history.mjs';
+import {today,shiftDay,durationMinutes,endFromDuration,formatDuration} from './core.mjs';
 import {setupMobileBoard} from './mobile.mjs';
 export function setupFeatures({api,getState,getDay,toast}){
  const $=id=>document.getElementById(id);let storage;try{storage=localStorage;}catch{}
- const history=createHistory(storage),details=document.createElement('details');details.className='my-history';
- details.innerHTML='<summary>내 최근 입력 관리</summary><p class="muted">이 브라우저에서 저장한 이름·조건을 각각 최근 5개까지 기억합니다. 지워도 실제 예약은 유지됩니다. 공용 PC에서는 같은 브라우저 사용자끼리 공유됩니다.</p><div id="myHistory"></div>';
+ const history=createHistory(storage),expanded={people:false,titles:false},details=document.createElement('details');details.className='my-history';
+ details.innerHTML='<summary>내 최근 입력 관리</summary><p class="muted">이 브라우저에서 저장한 이름·조건을 이전 기록까지 보관하고 기본 5개씩 보여줍니다. 입력칸에 한 글자만 쳐도 이전 기록에서 최대 5개를 추천합니다. 지워도 실제 예약은 유지됩니다.</p><div id="myHistory"></div>';
  $('titleOptions').after(details);
+ const durationBox=document.createElement('div');durationBox.className='duration-box';durationBox.id='durationBox';
+ durationBox.innerHTML='<div class="duration-head"><label for="durationHours">진행 시간</label><span id="durationSummary" class="duration-summary" aria-live="polite"></span></div><div class="duration-inputs"><label class="duration-unit"><input id="durationHours" type="number" min="0" max="8760" step="1" inputmode="numeric" aria-label="진행 시간(시간)"><span>시간</span></label><label class="duration-unit"><input id="durationMinutes" type="number" min="0" max="59999" step="1" inputmode="numeric" aria-label="진행 시간(분)"><span>분</span></label></div><p id="durationHelp" class="field-help">시작·종료 시간으로 자동 계산됩니다. 진행 시간을 바꾸면 시작 시간은 고정되고 종료 시간이 변경됩니다.</p>';
+ $('timeOptions').nextElementSibling.after(durationBox);
+ function syncDurationFromTimes(){
+  const mins=durationMinutes($('startDate').value,$('startTime').value,$('endDate').value,$('endTime').value),summary=$('durationSummary');
+  if(mins===null){$('durationHours').value='';$('durationMinutes').value='';summary.textContent='시간 입력 중';summary.classList.remove('is-error');return;}
+  if(mins<=0){$('durationHours').value='';$('durationMinutes').value='';summary.textContent='종료 시간이 시작보다 늦어야 합니다';summary.classList.add('is-error');return;}
+  $('durationHours').value=String(Math.floor(mins/60));$('durationMinutes').value=String(mins%60);
+  summary.textContent=formatDuration(mins);summary.classList.remove('is-error');
+ }
+ function applyDurationToEnd(normalize=false){
+  const hRaw=$('durationHours').value.trim(),mRaw=$('durationMinutes').value.trim(),summary=$('durationSummary');
+  if(!hRaw&&!mRaw){summary.textContent='진행 시간은 1분 이상 입력해 주세요';summary.classList.add('is-error');return;}
+  if(!/^\d*$/.test(hRaw)||!/^\d*$/.test(mRaw)){summary.textContent='0 이상의 정수로 입력해 주세요';summary.classList.add('is-error');return;}
+  const total=(hRaw?Number(hRaw):0)*60+(mRaw?Number(mRaw):0);
+  if(total<=0){summary.textContent='진행 시간은 1분 이상 입력해 주세요';summary.classList.add('is-error');return;}
+  try{
+   const next=endFromDuration($('startDate').value,$('startTime').value,total);
+   $('endDate').value=next.day;$('endTime').value=next.time;
+   summary.textContent=formatDuration(total);summary.classList.remove('is-error');
+   if(normalize){$('durationHours').value=String(Math.floor(total/60));$('durationMinutes').value=String(total%60);}
+  }catch(e){summary.textContent=e.message;summary.classList.add('is-error');}
+ }
+ for(const id of ['startDate','startTime','endDate','endTime']){$(id).addEventListener('input',syncDurationFromTimes);$(id).addEventListener('change',syncDurationFromTimes);}
+ for(const id of ['durationHours','durationMinutes']){$(id).addEventListener('input',()=>applyDurationToEnd(false));$(id).addEventListener('change',()=>applyDurationToEnd(true));}
+ const suggestFields=[['person','people','예약자 이름'],['title','titles','실험 제목 / 조건']].map(([inputId,key,label])=>{
+  const input=$(inputId),wrap=document.createElement('div'),list=document.createElement('div');
+  input.removeAttribute('list');wrap.className='suggest-field';list.className='suggest-list';list.id=inputId+'Suggest';list.setAttribute('role','listbox');list.setAttribute('aria-label',label+' 이전 입력 추천');list.hidden=true;
+  input.before(wrap);wrap.append(input,list);
+  let matches=[],active=-1;
+  const hide=()=>{list.hidden=true;active=-1;};
+  const paintActive=()=>list.querySelectorAll('.suggest-row').forEach((row,i)=>row.classList.toggle('is-active',i===active));
+  const choose=value=>{input.value=value;input.dispatchEvent(new Event('input'));hide();};
+  const show=()=>{
+   if(input.disabled){hide();return;}
+   matches=suggestHistory(history.read()[key],input.value,VISIBLE_HISTORY);active=-1;
+   if(!matches.length){hide();return;}
+   list.replaceChildren(...matches.map(value=>{
+    const row=document.createElement('div');row.className='suggest-row';
+    const pick=document.createElement('button');pick.type='button';pick.className='suggest-pick';pick.setAttribute('role','option');pick.textContent=value;pick.title=value;
+    pick.addEventListener('mousedown',e=>e.preventDefault());pick.onclick=()=>choose(value);
+    const del=document.createElement('button');del.type='button';del.className='suggest-remove';del.textContent='×';del.setAttribute('aria-label',label+' 추천 삭제: '+value);del.title='추천에서 삭제';
+    del.addEventListener('mousedown',e=>e.preventDefault());
+    del.onclick=()=>{history.remove(key,value);renderSuggestions();show();toast('추천에서 지웠습니다. 실제 예약은 유지됩니다.');};
+    row.append(pick,del);return row;
+   }));
+   list.hidden=false;
+  };
+  input.addEventListener('focus',show);input.addEventListener('click',show);input.addEventListener('input',show);
+  input.addEventListener('keydown',event=>{
+   if(event.isComposing)return;
+   if(event.key==='ArrowDown'){if(list.hidden){show();return;}if(!matches.length)return;event.preventDefault();active=(active+1)%matches.length;paintActive();}
+   else if(event.key==='ArrowUp'){if(list.hidden||!matches.length)return;event.preventDefault();active=(active-1+matches.length)%matches.length;paintActive();}
+   else if(event.key==='Enter'&&!list.hidden&&active>=0){event.preventDefault();choose(matches[active]);}
+   else if(event.key==='Escape'&&!list.hidden){event.preventDefault();event.stopPropagation();hide();}
+  });
+  return {wrap,show,hide,isOpen:()=>!list.hidden};
+ });
+ function closeSuggestions(){suggestFields.forEach(f=>f.hide());}
+ document.addEventListener('pointerdown',e=>{suggestFields.forEach(f=>{if(!f.wrap.contains(e.target))f.hide();});});
+ document.addEventListener('focusin',e=>{suggestFields.forEach(f=>{if(!f.wrap.contains(e.target))f.hide();});});
+ $('modal').addEventListener('close',closeSuggestions);
  function renderSuggestions(){
   const data=history.read(),container=$('myHistory');container.replaceChildren();
-  for(const [id,key,label]of [['personOptions','people','예약자 이름'],['titleOptions','titles','실험 제목 / 조건']]){
-   $(id).replaceChildren(...data[key].map(value=>new Option(value,value)));
-   const heading=document.createElement('h3');heading.textContent=label;container.append(heading);
-   if(!data[key].length){const p=document.createElement('p');p.className='muted';p.textContent='아직 저장한 입력이 없습니다.';container.append(p);}
-   for(const value of data[key]){
+  for(const [key,label]of [['people','예약자 이름'],['titles','실험 제목 / 조건']]){
+   const items=data[key],visible=expanded[key]?items:items.slice(0,VISIBLE_HISTORY);
+   const heading=document.createElement('h3');heading.textContent=items.length>VISIBLE_HISTORY?`${label} (총 ${items.length}개 · ${expanded[key]?'전체':'최근 '+VISIBLE_HISTORY+'개'} 표시)`:label;container.append(heading);
+   if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent='아직 저장한 입력이 없습니다.';container.append(p);}
+   for(const value of visible){
     const row=document.createElement('div');row.className='history-item';
     const use=document.createElement('button');use.type='button';use.textContent=value;use.title=value;
-    use.onclick=()=>{$(key==='people'?'person':'title').value=value;$(key==='people'?'person':'title').dispatchEvent(new Event('input'));};
+    use.onclick=()=>{$(key==='people'?'person':'title').value=value;$(key==='people'?'person':'title').dispatchEvent(new Event('input'));closeSuggestions();};
     const remove=document.createElement('button');remove.type='button';remove.textContent='삭제';remove.setAttribute('aria-label',label+' 추천 삭제: '+value);
     remove.onclick=()=>{history.remove(key,value);renderSuggestions();toast('추천에서 지웠습니다. 실제 예약은 유지됩니다.');};row.append(use,remove);container.append(row);
    }
+   if(items.length>VISIBLE_HISTORY){
+    const toggle=document.createElement('button');toggle.type='button';toggle.className='history-more';
+    toggle.textContent=expanded[key]?`최근 ${VISIBLE_HISTORY}개만 보기`:`이전 기록 더 보기 (${items.length-VISIBLE_HISTORY}개)`;
+    toggle.onclick=()=>{expanded[key]=!expanded[key];renderSuggestions();};container.append(toggle);
+   }
   }
+  suggestFields.forEach(f=>{if(f.isOpen())f.show();});
  }
  window.addEventListener('storage',event=>{if(event.key===HISTORY_KEY||event.key===null)renderSuggestions();});
  function remember(editing,person,title){
@@ -27,6 +95,7 @@ export function setupFeatures({api,getState,getDay,toast}){
   if(!editing||title.trim()!==editing.title)history.remember('titles',title);
   renderSuggestions();
  }
+ function onModalOpen(){closeSuggestions();syncDurationFromTimes();}
  const {applyZoom}=setupMobileBoard({getDay});
  const download=document.createElement('button');download.id='exportRecords';download.textContent='기록 다운로드';document.querySelector('.toolbar .nav').prepend(download);
  const dialog=document.createElement('dialog');dialog.id='exportDialog';dialog.setAttribute('aria-labelledby','exportTitle');
@@ -85,5 +154,5 @@ export function setupFeatures({api,getState,getDay,toast}){
    $('exportStatus').textContent=`${result.bookings.length.toLocaleString()}건의 파일을 만들었습니다. 브라우저 다운로드 목록에서 확인해 주세요.`;
   }catch(e){$('exportStatus').textContent='';$('exportError').textContent=e.message;}finally{$('saveExport').disabled=false;}
  };
- return {renderSuggestions,remember,applyZoom};
+ return {renderSuggestions,remember,applyZoom,onModalOpen};
 }

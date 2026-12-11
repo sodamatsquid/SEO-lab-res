@@ -28,3 +28,24 @@ export function normalizeDayInput(value){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<'2000-01-01'||day>'2100-12-31'||!Number.isFinite(toMs(day+'T00:00'))||local(toMs(day+'T00:00')).slice(0,10)!==day)throw Error('날짜를 2026-10-15 또는 20261015처럼 입력해 주세요.');
  return day;
 }
+export function durationMinutes(startDay,startTime,endDay,endTime){
+ try{
+  const start=dateTime(startDay,startTime),end=dateTime(endDay,endTime);
+  return Math.round((toMs(end)-toMs(start))/60000);
+ }catch{return null;}
+}
+export function endFromDuration(startDay,startTime,totalMinutes){
+ if(!Number.isInteger(totalMinutes)||totalMinutes<=0)throw Error('진행 시간은 1분 이상 입력해 주세요.');
+ const start=dateTime(startDay,startTime),end=local(toMs(start)+totalMinutes*60000),day=end.slice(0,10);
+ if(day<'2000-01-01'||day>'2100-12-31')throw Error('종료 날짜가 허용 범위(2000~2100년)를 벗어납니다.');
+ return {day,time:end.slice(11),value:end};
+}
+export function formatDuration(totalMinutes){
+ if(!Number.isInteger(totalMinutes)||totalMinutes<=0)return '';
+ const hours=Math.floor(totalMinutes/60),mins=totalMinutes%60;
+ const base=(hours?hours+'시간':'')+(hours&&mins?' ':'')+(mins?mins+'분':'');
+ if(hours<24)return base;
+ const days=Math.floor(hours/24),remHours=hours%24;
+ const dayText=days+'일'+(remHours?' '+remHours+'시간':'')+(mins?' '+mins+'분':'');
+ return `${base} (${dayText})`;
+}

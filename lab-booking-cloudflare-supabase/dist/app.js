@@ -205,7 +205,7 @@ function openBooking(booking=null,deviceId=null,start=540,end=null){
   if(booking||deviceId)$('device').value=booking?.equipmentId||deviceId;
   const from=booking?.start||dateTime(selectedDay,minuteLabel(start)),to=booking?.end||(end===null?local(toMs(from)+3600000):dateTime(selectedDay,minuteLabel(end)));
   $('startDate').value=from.slice(0,10);$('startTime').value=from.slice(11);$('endDate').value=to.slice(0,10);$('endTime').value=to.slice(11);
-  $('person').value=booking?.person||'';$('title').value=booking?.title||'';$('memo').value=booking?.memo||'';$('color').value=booking?.color||colorHistory.latest();deviceNote();updateColor();$('modal').showModal();
+  $('person').value=booking?.person||'';$('title').value=booking?.title||'';$('memo').value=booking?.memo||'';$('color').value=booking?.color||colorHistory.latest();deviceNote();updateColor();features.onModalOpen();$('modal').showModal();
 }
 function closeBooking(){if(!$('saveBooking').disabled)$('modal').close();}
 $('form').onsubmit=async event=>{
