@@ -170,3 +170,9 @@ footer{padding-top:8px}.mobile-help{display:none}
 .hover-memo{font-size:12px;line-height:1.5;white-space:pre-wrap;margin:9px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #bookingMenu #menuClose{display:none}#bookingMenu.touch-menu #menuClose{display:block;position:absolute;right:12px;top:10px;width:36px;min-height:36px;height:36px;text-align:center;font-size:24px;padding:0;background:#f7f3fa;border-radius:50%}
 #bookingMenu.touch-menu .menu-caption{padding-right:44px;min-height:38px}
+
+/* 2026-12-11: keep dialogs, popovers, and form controls legible under browser dark mode. */
+:root{color-scheme:light;color-scheme:only light}
+dialog,[popover]{background:#fff;color:#302b40;color-scheme:light;color-scheme:only light}
+input,select,textarea{background:#fff;color:#302b40;color-scheme:light;color-scheme:only light}
+option{background:#fff;color:#302b40}
