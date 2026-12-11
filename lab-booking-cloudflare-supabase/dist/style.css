@@ -192,10 +192,10 @@ footer{padding-top:8px}.mobile-help{display:none}
 .date-btn{position:absolute;right:4px;width:28px;height:28px;padding:0;border:0;background:transparent;color:#725a90;border-radius:6px;display:inline-flex;align-items:center;justify-content:center}
 .date-btn:hover{background:#eee7f7;color:#4f3670}
 .date-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.time-row{display:grid;grid-template-columns:minmax(0,1fr) 98px minmax(0,1fr);gap:10px;margin-top:10px;align-items:end}
+.time-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 98px;gap:10px;margin-top:10px;align-items:end}
 .time-row input{font-variant-numeric:tabular-nums}
 .duration-col label{text-align:center;color:#6c528e}
 .duration-col input{text-align:center;background:#f6f2fb;border-color:#d5c6e7;color:#4a3369;font-weight:600}
 .form-section .current-color{margin-top:0}
 .form-section #colorPreview{margin-top:10px}
-@media(max-width:680px){#modal{padding:14px}.form-section{padding:11px 12px}.time-row{grid-template-columns:minmax(0,1fr) 86px minmax(0,1fr);gap:7px}.suggest-pick,.suggest-remove{min-height:40px}}
+@media(max-width:680px){#modal{padding:14px}.form-section{padding:11px 12px}.time-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 86px;gap:7px}.suggest-pick,.suggest-remove{min-height:40px}}
