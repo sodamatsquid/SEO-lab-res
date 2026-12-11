@@ -6,31 +6,32 @@ export function setupFeatures({api,getState,getDay,toast}){
  const history=createHistory(storage),expanded={people:false,titles:false},details=document.createElement('details');details.className='my-history';
  details.innerHTML='<summary>내 최근 입력 관리</summary><p class="muted">이 브라우저에서 저장한 이름·조건을 이전 기록까지 보관하고 기본 5개씩 보여줍니다. 입력칸에 한 글자만 쳐도 이전 기록에서 최대 5개를 추천합니다. 지워도 실제 예약은 유지됩니다.</p><div id="myHistory"></div>';
  $('titleOptions').after(details);
- const durationBox=document.createElement('div');durationBox.className='duration-box';durationBox.id='durationBox';
- durationBox.innerHTML='<div class="duration-head"><label for="durationHours">진행 시간</label><span id="durationSummary" class="duration-summary" aria-live="polite"></span></div><div class="duration-inputs"><label class="duration-unit"><input id="durationHours" type="number" min="0" max="8760" step="1" inputmode="numeric" aria-label="진행 시간(시간)"><span>시간</span></label><label class="duration-unit"><input id="durationMinutes" type="number" min="0" max="59999" step="1" inputmode="numeric" aria-label="진행 시간(분)"><span>분</span></label></div><p id="durationHelp" class="field-help">시작·종료 시간으로 자동 계산됩니다. 진행 시간을 바꾸면 시작 시간은 고정되고 종료 시간이 변경됩니다.</p>';
+ const durationBox=document.createElement('div');durationBox.className='duration-row';durationBox.id='durationBox';
+ durationBox.innerHTML='<label class="duration-label" for="durationHours">진행 시간</label><div class="duration-fields"><input id="durationHours" type="text" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="진행 시간(시간)"><span>시간</span><input id="durationMinutes" type="text" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="진행 시간(분)"><span>분</span></div><span id="durationSummary" class="duration-summary" aria-live="polite"></span>';
  $('timeOptions').nextElementSibling.after(durationBox);
+ const durationHint=mins=>mins>=1440?formatDuration(mins)+' · 시작 고정':'시작 고정 · 변경 시 종료 변경';
  function syncDurationFromTimes(){
   const mins=durationMinutes($('startDate').value,$('startTime').value,$('endDate').value,$('endTime').value),summary=$('durationSummary');
   if(mins===null){$('durationHours').value='';$('durationMinutes').value='';summary.textContent='시간 입력 중';summary.classList.remove('is-error');return;}
   if(mins<=0){$('durationHours').value='';$('durationMinutes').value='';summary.textContent='종료 시간이 시작보다 늦어야 합니다';summary.classList.add('is-error');return;}
   $('durationHours').value=String(Math.floor(mins/60));$('durationMinutes').value=String(mins%60);
-  summary.textContent=formatDuration(mins);summary.classList.remove('is-error');
+  summary.textContent=durationHint(mins);summary.classList.remove('is-error');
  }
  function applyDurationToEnd(normalize=false){
   const hRaw=$('durationHours').value.trim(),mRaw=$('durationMinutes').value.trim(),summary=$('durationSummary');
-  if(!hRaw&&!mRaw){summary.textContent='진행 시간은 1분 이상 입력해 주세요';summary.classList.add('is-error');return;}
-  if(!/^\d*$/.test(hRaw)||!/^\d*$/.test(mRaw)){summary.textContent='0 이상의 정수로 입력해 주세요';summary.classList.add('is-error');return;}
+  if(!hRaw&&!mRaw){summary.textContent='1분 이상 입력해 주세요';summary.classList.add('is-error');return;}
+  if(!/^\d*$/.test(hRaw)||!/^\d*$/.test(mRaw)){summary.textContent='숫자만 입력해 주세요';summary.classList.add('is-error');return;}
   const total=(hRaw?Number(hRaw):0)*60+(mRaw?Number(mRaw):0);
-  if(total<=0){summary.textContent='진행 시간은 1분 이상 입력해 주세요';summary.classList.add('is-error');return;}
+  if(total<=0){summary.textContent='1분 이상 입력해 주세요';summary.classList.add('is-error');return;}
   try{
    const next=endFromDuration($('startDate').value,$('startTime').value,total);
    $('endDate').value=next.day;$('endTime').value=next.time;
-   summary.textContent=formatDuration(total);summary.classList.remove('is-error');
+   summary.textContent=durationHint(total);summary.classList.remove('is-error');
    if(normalize){$('durationHours').value=String(Math.floor(total/60));$('durationMinutes').value=String(total%60);}
   }catch(e){summary.textContent=e.message;summary.classList.add('is-error');}
  }
  for(const id of ['startDate','startTime','endDate','endTime']){$(id).addEventListener('input',syncDurationFromTimes);$(id).addEventListener('change',syncDurationFromTimes);}
- for(const id of ['durationHours','durationMinutes']){$(id).addEventListener('input',()=>applyDurationToEnd(false));$(id).addEventListener('change',()=>applyDurationToEnd(true));}
+ for(const id of ['durationHours','durationMinutes']){$(id).addEventListener('focus',e=>e.target.select());$(id).addEventListener('input',()=>applyDurationToEnd(false));$(id).addEventListener('change',()=>applyDurationToEnd(true));}
  const suggestFields=[['person','people','예약자 이름'],['title','titles','실험 제목 / 조건']].map(([inputId,key,label])=>{
   const input=$(inputId),wrap=document.createElement('div'),list=document.createElement('div');
   input.removeAttribute('list');wrap.className='suggest-field';list.className='suggest-list';list.id=inputId+'Suggest';list.setAttribute('role','listbox');list.setAttribute('aria-label',label+' 이전 입력 추천');list.hidden=true;

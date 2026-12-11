@@ -176,15 +176,13 @@ footer{padding-top:8px}.mobile-help{display:none}
 dialog,[popover]{background:#fff;color:#302b40;color-scheme:light;color-scheme:only light}
 input,select,textarea{background:#fff;color:#302b40;color-scheme:light;color-scheme:only light}
 option{background:#fff;color:#302b40}
-.duration-box{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:#faf7fd}
-.duration-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
-.duration-head label{margin:0;font-weight:600}
-.duration-summary{font-size:12px;font-weight:700;color:#65478c}
-.duration-summary.is-error{color:#a32741}
-.duration-inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.duration-unit{display:flex;align-items:center;gap:6px;margin:0;font-size:13px}
-.duration-unit input{flex:1;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
-.duration-unit span{flex-shrink:0;color:#554660;font-size:13px}
+.duration-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
+.duration-label{margin:0;font-size:13px;white-space:nowrap}
+.duration-fields{display:inline-flex;align-items:center;gap:5px}
+.duration-fields input{width:54px;padding:6px 8px;text-align:right;font-variant-numeric:tabular-nums}
+.duration-fields span{font-size:13px;color:#554660;margin-right:3px}
+.duration-summary{font-size:11px;color:#74677e}
+.duration-summary.is-error{color:#a32741;font-weight:600}
 .suggest-field{position:relative}
 .suggest-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:25;background:#fff;color:#302b40;border:1px solid #bdb0cb;border-radius:7px;box-shadow:0 8px 24px #29173b2e;padding:4px;max-height:240px;overflow:auto}
 .suggest-row{display:flex;align-items:center;gap:4px;border-radius:5px}
@@ -194,4 +192,4 @@ option{background:#fff;color:#302b40}
 .suggest-remove{flex-shrink:0;border:0;background:transparent;color:#8d789e;font-size:17px;line-height:1;padding:6px 9px;border-radius:5px}
 .suggest-remove:hover{background:#fff0f3;color:#a53249}
 .history-more{margin-top:6px;font-size:12px;padding:6px 10px;color:#65478c;background:#fff;border:1px solid var(--line)}
-@media(max-width:680px){.suggest-pick,.suggest-remove{min-height:40px}}
+@media(max-width:680px){.duration-fields input{width:60px}.suggest-pick,.suggest-remove{min-height:40px}}
