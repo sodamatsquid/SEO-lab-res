@@ -2,7 +2,7 @@ import {api} from './api.js';
 import {setupFeatures} from './features.js';
 import {setupBookingInfo,setupPersistentMenu} from './booking-info.mjs';
 import {createColorHistory,COLOR_KEY} from './color-history.mjs';
-import {today,shiftDay,minuteLabel,dateTime,clipBooking,textColor,fullTime,toMs,local,normalizeDayInput,parseDuration,durationMinutes,endFromDuration} from './core.mjs';
+import {today,shiftDay,minuteLabel,dateTime,clipBooking,textColor,fullTime,toMs,local,normalizeDayInput,parseBookingDate,parseDuration,durationMinutes,endFromDuration} from './core.mjs';
 const $=id=>document.getElementById(id);
 const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
 let state={equipment:[],bookings:[]},selectedDay=today(),month=selectedDay.slice(0,7),editing=null,editingEquipment=null,loadId=0,toastTimer,contextBooking=null,pendingMove=null;
@@ -194,18 +194,23 @@ for(const [id,list] of [['timelineView',false],['listView',true]])$(id).onclick=
 $('mobilePrev').onclick=()=>setDay(shiftDay(selectedDay,-1));$('mobileNext').onclick=()=>setDay(shiftDay(selectedDay,1));$('mobileToday').onclick=()=>setDay(today());
 function updateColor(){const color=$('color').value;$('currentSwatch').style.background=color;$('currentSwatch').title=color;$('colorPreview').style.background=color;$('colorPreview').style.color=textColor(color);$('colorPreview').textContent=($('person').value||'예약자')+' | '+($('title').value||'실험 제목');document.querySelectorAll('.swatch').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.color===color)));}
 function deviceNote(){const device=state.equipment.find(e=>e.id===$('device').value);$('deviceNote').textContent=device?.usageNote?'이용 안내: '+device.usageNote:'';}
-function syncDuration(){const mins=durationMinutes($('startDate').value,$('startTime').value,$('endDate').value,$('endTime').value);$('duration').value=mins>0?minuteLabel(mins):'';}
-function applyDuration(format=false){try{const mins=parseDuration($('duration').value),next=endFromDuration($('startDate').value,$('startTime').value,mins);$('endDate').value=next.day;$('endTime').value=next.time;if(format)$('duration').value=minuteLabel(mins);}catch{if(format)syncDuration();}}
+function syncDatePickers(){
+  for(const [inputId,pickerId]of [['startDate','startDatePicker'],['endDate','endDatePicker']]){
+    try{$(pickerId).value=parseBookingDate($(inputId).value,selectedDay);}catch{}
+  }
+}
+function syncDuration(){const mins=durationMinutes($('startDate').value,$('startTime').value,$('endDate').value,$('endTime').value,selectedDay);$('duration').value=mins>0?minuteLabel(mins):'';}
+function applyDuration(format=false){try{const mins=parseDuration($('duration').value),next=endFromDuration($('startDate').value,$('startTime').value,mins,selectedDay);$('endDate').value=next.day;$('endDatePicker').value=next.day;$('endTime').value=next.time;if(format)$('duration').value=minuteLabel(mins);}catch{if(format)syncDuration();}}
 function openBooking(booking=null,deviceId=null,start=540,end=null){
   bookingInfo.hide();
   editing=booking?{...booking}:null;$('form').reset();$('error').textContent='';$('formTitle').textContent=booking?'예약 상세 · 수정':'새 예약';$('remove').hidden=!booking;
   const editable=canEdit(booking);
-  $('form').querySelectorAll('input,select,textarea,.swatch,#moreColors').forEach(e=>e.disabled=!editable);$('saveBooking').hidden=!editable;$('remove').hidden=!booking||!editable;if(!editable)$('formTitle').textContent='예약 상세 · 조회만 가능';
+  $('form').querySelectorAll('input,select,textarea,.swatch,#moreColors,.date-btn').forEach(e=>e.disabled=!editable);$('saveBooking').hidden=!editable;$('remove').hidden=!booking||!editable;if(!editable)$('formTitle').textContent='예약 상세 · 조회만 가능';
   $('device').replaceChildren(...state.equipment.filter(e=>e.active||e.id===booking?.equipmentId).map(e=>new Option(e.name+(!e.active?' (사용 중지)':''),e.id)));
   if(!$('device').options.length){toast('먼저 사용 가능한 장비를 추가해 주세요.');return;}
   if(booking||deviceId)$('device').value=booking?.equipmentId||deviceId;
   const from=booking?.start||dateTime(selectedDay,minuteLabel(start)),to=booking?.end||(end===null?local(toMs(from)+3600000):dateTime(selectedDay,minuteLabel(end)));
-  $('startDate').value=from.slice(0,10);$('startTime').value=from.slice(11);$('endDate').value=to.slice(0,10);$('endTime').value=to.slice(11);syncDuration();
+  $('startDate').value=from.slice(0,10);$('startTime').value=from.slice(11);$('endDate').value=to.slice(0,10);$('endTime').value=to.slice(11);syncDatePickers();syncDuration();
   $('person').value=booking?booking.person:features.latestPerson();$('title').value=booking?.title||'';$('memo').value=booking?.memo||'';$('color').value=booking?.color||colorHistory.latest();deviceNote();updateColor();features.closeSuggestions();$('modal').showModal();
 }
 function closeBooking(){if(!$('saveBooking').disabled)$('modal').close();}
@@ -213,7 +218,9 @@ $('form').onsubmit=async event=>{
   event.preventDefault();$('error').textContent='';
   try{
     for(const [id,label]of [['device','장비'],['startDate','시작 날짜'],['endDate','종료 날짜'],['startTime','시작 시간'],['endTime','종료 시간'],['person','예약자 이름']])if(!$(id).value.trim())throw Error(label+'을(를) 입력해 주세요.');
-    const start=dateTime($('startDate').value,$('startTime').value),end=dateTime($('endDate').value,$('endTime').value);
+    const startDay=parseBookingDate($('startDate').value,selectedDay),endDay=parseBookingDate($('endDate').value,startDay);
+    $('startDate').value=startDay;$('endDate').value=endDay;syncDatePickers();
+    const start=dateTime(startDay,$('startTime').value),end=dateTime(endDay,$('endTime').value);
     if(toMs(end)<=toMs(start))throw Error('종료 날짜·시간은 시작 날짜·시간보다 늦어야 합니다.');
     $('saveBooking').disabled=true;$('remove').disabled=true;
     await api.saveBooking({equipmentId:$('device').value,start,end,person:$('person').value,title:$('title').value,color:$('color').value,memo:$('memo').value,version:editing?.version},editing?.id);
@@ -244,7 +251,15 @@ $('manage').onclick=async()=>{if(await refresh()){renderManager();editEquipment(
 $('equipmentForm').onsubmit=async event=>{event.preventDefault();$('equipmentError').textContent='';$('saveEquipment').disabled=true;try{const saved=await api.saveEquipment({name:$('equipmentName').value,category:$('equipmentCategory').value,sortOrder:Number($('equipmentOrder').value),active:$('equipmentActive').checked,usageNote:$('equipmentNote').value},editingEquipment);await refresh();renderManager();editEquipment(saved);toast('장비 정보를 저장했습니다.');}catch(e){$('equipmentError').textContent=e.message;}finally{$('saveEquipment').disabled=false;}};
 $('newEquipment').onclick=()=>{editEquipment();$('equipmentName').focus();};$('closeManager').onclick=()=>$('manager').close();
 $('device').onchange=deviceNote;$('color').oninput=updateColor;$('person').oninput=updateColor;$('title').oninput=updateColor;$('cancel').onclick=closeBooking;$('closeBooking').onclick=closeBooking;
-for(const id of ['startDate','startTime','endDate','endTime']){$(id).addEventListener('input',syncDuration);$(id).addEventListener('change',syncDuration);}
+for(const [inputId,pickerId]of [['startDate','startDatePicker'],['endDate','endDatePicker']]){
+  $(inputId).addEventListener('input',()=>{syncDatePickers();syncDuration();});
+  $(inputId).addEventListener('change',()=>{try{const day=parseBookingDate($(inputId).value,selectedDay);$(inputId).value=day;$(pickerId).value=day;}catch{}syncDuration();});
+  $(pickerId).addEventListener('change',()=>{if($(pickerId).value){$(inputId).value=$(pickerId).value;syncDuration();}});
+}
+document.querySelectorAll('.date-btn').forEach(btn=>{
+  btn.onclick=()=>{const picker=$(btn.dataset.picker);syncDatePickers();try{picker.showPicker();}catch{picker.focus();picker.click();}};
+});
+for(const id of ['startTime','endTime']){$(id).addEventListener('input',syncDuration);$(id).addEventListener('change',syncDuration);}
 $('duration').addEventListener('focus',e=>e.target.select());$('duration').addEventListener('input',()=>applyDuration(false));$('duration').addEventListener('change',()=>applyDuration(true));
 $('color').onchange=()=>rememberColor($('color').value);
 $('add').onclick=()=>openBooking();$('refresh').onclick=refresh;$('prev').onclick=()=>setDay(shiftDay(selectedDay,-1));$('next').onclick=()=>setDay(shiftDay(selectedDay,1));$('today').onclick=()=>setDay(today());$('monthPrev').onclick=()=>changeMonth(-1);$('monthNext').onclick=()=>changeMonth(1);$('search').oninput=queueBoardRender;$('category').onchange=renderBoard;$('showInactive').onchange=renderBoard;

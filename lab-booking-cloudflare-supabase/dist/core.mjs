@@ -28,6 +28,12 @@ export function normalizeDayInput(value){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<'2000-01-01'||day>'2100-12-31'||!Number.isFinite(toMs(day+'T00:00'))||local(toMs(day+'T00:00')).slice(0,10)!==day)throw Error('날짜를 2026-10-15 또는 20261015처럼 입력해 주세요.');
  return day;
 }
+export function parseBookingDate(value,baseDay=today()){
+ const raw=String(value||'').trim(),short=/^(\d{1,2})[-./](\d{1,2})$/.exec(raw),year=(baseDay||today()).slice(0,4);
+ if(/^\d{4}$/.test(raw))return normalizeDayInput(`${year}-${raw.slice(0,2)}-${raw.slice(2)}`);
+ if(short)return normalizeDayInput(`${year}-${short[1]}-${short[2]}`);
+ return normalizeDayInput(raw);
+}
 export function parseDuration(text){
  const raw=String(text||'').trim();let h,m;
  if(/^\d+:\d{2}$/.test(raw)){[h,m]=raw.split(':').map(Number);}
@@ -38,15 +44,16 @@ export function parseDuration(text){
  if(total<=0)throw Error('진행 시간은 00:01 이상 입력해 주세요.');
  return total;
 }
-export function durationMinutes(startDay,startTime,endDay,endTime){
+export function durationMinutes(startDay,startTime,endDay,endTime,baseDay=today()){
  try{
-  const start=dateTime(startDay,startTime),end=dateTime(endDay,endTime);
+  const sDay=parseBookingDate(startDay,baseDay),eDay=parseBookingDate(endDay,sDay);
+  const start=dateTime(sDay,startTime),end=dateTime(eDay,endTime);
   return Math.round((toMs(end)-toMs(start))/60000);
  }catch{return null;}
 }
-export function endFromDuration(startDay,startTime,totalMinutes){
+export function endFromDuration(startDay,startTime,totalMinutes,baseDay=today()){
  if(!Number.isInteger(totalMinutes)||totalMinutes<=0)throw Error('진행 시간은 1분 이상 입력해 주세요.');
- const start=dateTime(startDay,startTime),end=local(toMs(start)+totalMinutes*60000),day=end.slice(0,10);
+ const sDay=parseBookingDate(startDay,baseDay),start=dateTime(sDay,startTime),end=local(toMs(start)+totalMinutes*60000),day=end.slice(0,10);
  if(day<'2000-01-01'||day>'2100-12-31')throw Error('종료 날짜가 허용 범위(2000~2100년)를 벗어납니다.');
  return {day,time:end.slice(11),value:end};
 }
